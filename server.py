@@ -207,7 +207,7 @@ def health_check(connection, request):
         request.path in ("/", "/health")
         and request.headers.get("Upgrade", "").lower() != "websocket"
     ):
-        body = b"Element Zero lobby server OK\n"
+        body = b"Element Zero lobby server OK"
 
         return Response(
             200,
