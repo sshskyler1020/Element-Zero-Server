@@ -72,7 +72,7 @@ def health_response():
 
 
 async def handler(request):
-    ws = web.WebSocketResponse(max_msg_size=16384)
+    ws = web.WebSocketResponse(max_msg_size=16384, heartbeat=20)
     upgrade = request.headers.get("Upgrade", "").lower() == "websocket"
     if not ws.can_prepare(request).ok:
         if upgrade:
@@ -221,6 +221,11 @@ async def handler(request):
                 })
 
     finally:
+        print(
+            f"WebSocket connection closed: code={ws.close_code} "
+            f"exception={ws.exception()!r}",
+            flush=True
+        )
         await leave(ws)
         clients.pop(ws, None)
 
