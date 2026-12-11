@@ -73,10 +73,19 @@ def health_response():
 
 async def handler(request):
     ws = web.WebSocketResponse(max_msg_size=16384)
+    upgrade = request.headers.get("Upgrade", "").lower() == "websocket"
     if not ws.can_prepare(request).ok:
+        if upgrade:
+            print(
+                f"Rejected WebSocket upgrade: method={request.method} "
+                f"path={request.path}",
+                flush=True
+            )
+            return web.Response(status=400, text="Invalid WebSocket handshake")
         return health_response()
 
     await ws.prepare(request)
+    print("WebSocket connection accepted", flush=True)
     clients[ws] = {
         "room": "",
         "name": "Player",
