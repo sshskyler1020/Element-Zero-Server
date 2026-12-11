@@ -5,16 +5,14 @@ import json
 import os
 import secrets
 
-from websockets.asyncio.server import serve
-from websockets.http11 import Response
-from websockets.datastructures import Headers
+from aiohttp import WSMsgType, web
 
 rooms = {}
 clients = {}
 
 
 async def send(ws, payload):
-    await ws.send(json.dumps(payload))
+    await ws.send_str(json.dumps(payload))
 
 
 async def broadcast(code, payload):
@@ -66,7 +64,19 @@ async def leave(ws):
     data["ready"] = False
 
 
-async def handler(ws):
+def health_response():
+    return web.Response(
+        text="Element Zero lobby server OK",
+        content_type="text/plain"
+    )
+
+
+async def handler(request):
+    ws = web.WebSocketResponse(max_msg_size=16384)
+    if not ws.can_prepare(request).ok:
+        return health_response()
+
+    await ws.prepare(request)
     clients[ws] = {
         "room": "",
         "name": "Player",
@@ -74,9 +84,14 @@ async def handler(ws):
     }
 
     try:
-        async for raw in ws:
+        async for message in ws:
+            if message.type == WSMsgType.ERROR:
+                break
+            if message.type not in (WSMsgType.TEXT, WSMsgType.BINARY):
+                continue
+
             try:
-                packet = json.loads(raw)
+                packet = json.loads(message.data)
                 if not isinstance(packet, dict):
                     continue
             except (ValueError, TypeError):
@@ -200,42 +215,31 @@ async def handler(ws):
         await leave(ws)
         clients.pop(ws, None)
 
+    return ws
 
-def health_check(connection, request):
-    if (
-        request.path not in ("/", "/health")
-        or request.headers.get("Upgrade", "").lower() == "websocket"
-    ):
-        return None
 
-    body = b"Element Zero lobby server OK"
-
-    return Response(
-        200,
-        "OK",
-        Headers([
-            ("Content-Type", "text/plain; charset=utf-8"),
-            ("Content-Length", str(len(body)))
-        ]),
-        body
-    )
+async def health_check(_request):
+    return health_response()
 
 
 async def main():
     port = int(os.environ.get("PORT", "8765"))
 
-    async with serve(
-        handler,
-        "0.0.0.0",
-        port,
-        max_size=16384,
-        process_request=health_check
-    ):
+    app = web.Application()
+    app.router.add_get("/", handler)
+    app.router.add_get("/health", health_check)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    try:
         print(
             f"Element Zero lobby relay listening on port {port}",
             flush=True
         )
         await asyncio.Future()
+    finally:
+        await runner.cleanup()
 
 
 if __name__ == "__main__":
