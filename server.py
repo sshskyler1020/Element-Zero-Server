@@ -208,21 +208,7 @@ def health_check(connection, request):
     ):
         return None
 
-    if request.method not in ("GET", "HEAD"):
-        body = b"Method Not Allowed"
-        return Response(
-            405,
-            "Method Not Allowed",
-            Headers([
-                ("Allow", "GET, HEAD"),
-                ("Content-Type", "text/plain; charset=utf-8"),
-                ("Content-Length", str(len(body)))
-            ]),
-            body
-        )
-
     body = b"Element Zero lobby server OK"
-    response_body = body if request.method == "GET" else b""
 
     return Response(
         200,
@@ -231,7 +217,7 @@ def health_check(connection, request):
             ("Content-Type", "text/plain; charset=utf-8"),
             ("Content-Length", str(len(body)))
         ]),
-        response_body
+        body
     )
 
 
