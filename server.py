@@ -1,4 +1,3 @@
-
 """Element Zero v0.13 WebSocket multiplayer relay for Render."""
 
 import asyncio
@@ -204,22 +203,36 @@ async def handler(ws):
 
 def health_check(connection, request):
     if (
-        request.path in ("/", "/health")
-        and request.headers.get("Upgrade", "").lower() != "websocket"
+        request.path not in ("/", "/health")
+        or request.headers.get("Upgrade", "").lower() == "websocket"
     ):
-        body = b"Element Zero lobby server OK"
+        return None
 
+    if request.method not in ("GET", "HEAD"):
+        body = b"Method Not Allowed"
         return Response(
-            200,
-            "OK",
+            405,
+            "Method Not Allowed",
             Headers([
+                ("Allow", "GET, HEAD"),
                 ("Content-Type", "text/plain; charset=utf-8"),
                 ("Content-Length", str(len(body)))
             ]),
             body
         )
 
-    return None
+    body = b"Element Zero lobby server OK"
+    response_body = body if request.method == "GET" else b""
+
+    return Response(
+        200,
+        "OK",
+        Headers([
+            ("Content-Type", "text/plain; charset=utf-8"),
+            ("Content-Length", str(len(body)))
+        ]),
+        response_body
+    )
 
 
 async def main():
